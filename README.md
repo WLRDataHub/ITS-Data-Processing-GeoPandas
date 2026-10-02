@@ -2,7 +2,17 @@
 
 ## Overview
 
-The **Wildfire & Landscape Resilience Interagency Tracking System** is a comprehensive data management solution developed for the California Wildfire and Forest Resilience Task Force. This system consolidates and standardizes wildfire and landscape resilience management activities data from federal, state, and other sources.
+
+The **Wildfire & Landscape Resilience Interagency Tracking System (ITS)** is a data integration and processing workflow developed for the California Wildfire and Forest Resilience Task Force. It consolidates and standardizes treatment data from federal, state, and other agencies, providing a central source for tracking recently completed forest and wildland treatments in support of California’s wildfire and landscape resilience goals.
+
+**Data Processing Modules**
+
+- Data Enrichment Module
+- Data Append Module
+- Activities Report
+- Footprints Report
+
+
 
 ## Features
 
