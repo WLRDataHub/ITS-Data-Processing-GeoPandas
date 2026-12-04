@@ -65,7 +65,7 @@ The ITS data processing pipeline consists of **6 sequential steps** (note: there
 1. **InputQAQC** — Validate raw agency inputs (file types, layer names, geometry types, required schema fields, unique IDs, geometry validity, and activity attributes).
 2. **Enrich Agency Data** — Standardize each agency's dataset to the Task Force schema and enrich with vegetation, land ownership, county, Task Force region, WUI classification, and year.
 3. **Append** — Combine all enriched agency layers by geometry type (`point`, `line`, `polygon`), reapply domain standardization and `COUNTS_TO_MAS`, clip to the California state boundary (while retaining nonspatial Timber Industry records), and evaluate `CORE_CRITERIA`.
-4. **AppendQAQC** — Run automated QA/QC assertions on the appended point, line, and polygon layers (geometry validity, mandatory fields, `ACTIVE` status rules, activity category logic, and null-value thresholds).
+4. **AppendQAQC** — Run automated QA/QC assertions on the appended point, line, and polygon layers (geometry validity, mandatory fields, `ACTIVE` status rules, activity category logic, and optional null-value thresholds).
 5. **Activity and Footprint Report** — Generate the **Activity Report** (reported effort/acres by agency and activity) and **Footprint Report** (non-overlapping treated geographic area by year).
 6. **OutputQAQC** — Validate final Activity and Footprint outputs and compare them against previous releases via Excel pivot tables and CSV difference summaries.
 
@@ -109,12 +109,13 @@ Run the corresponding `NDP_ITS` enrichment notebook for each agency dataset:
   6. `PRIMARY_OWNERSHIP_GROUP` completeness
   7. `ACTIVE` status authorization (`ACTIVE` is restricted to `CNRA` for `COUNTS_TO_MAS` records)
   8. `ACTIVITY_CAT` completeness and `NOT_DEFINED` consistency logic
-  9. Overall null-value threshold check (< 1% default across 13 core fields)
+  9. Overall null-value threshold check (Optional)
 
 ### Step 5: Activity and Footprint Report
-- **Footprint Report Notebook:** [`notebooks/NDP_ITS_Footprint.ipynb`](notebooks/NDP_ITS_Footprint.ipynb) — Buffers points and lines by reported acreage, resolves overlapping treatments via Non-Overlapping Polygon (NOP) decomposition by year, and outputs annual treated footprint layers.
+- **Activity Report Notebook:** [`notebooks/NDP_ITS_Activity_report.ipynb`](notebooks/NDP_ITS_Activity_report.ipynb) — Subset appended data to `COUNTS_TO_MAS == 'YES'`, converts geometries to representative points, assigns `ENTITY_TYPE` (`State`, `Federal`, `Timber Companies`), and saves the Activity Report layer.
+- **Footprint Report Notebook:** [`notebooks/NDP_ITS_Footprint.ipynb`](notebooks/NDP_ITS_Footprint_report.ipynb) — Buffers points and lines by reported acreage, resolves overlapping treatments via Non-Overlapping Polygon (NOP) decomposition by year, and outputs annual treated footprint layers.
 - **Activity Summary Notebook:** [`notebooks/NDP_ITS_Activity_Summary.ipynb`](notebooks/NDP_ITS_Activity_Summary.ipynb) — Aggregates and compares `ACTIVITY_QUANTITY` across releases by administering organization, activity description, activity category, and year.
-- *(To generate the Activity Report geodatabase layer from the appended geodatabase, see [`process/activity_report.py`](process/activity_report.py) below.)*
+
 
 ### Step 6: OutputQAQC
 - **Notebook:** [`notebooks/OutputQAQC.ipynb`](notebooks/OutputQAQC.ipynb)
@@ -260,7 +261,6 @@ Run standalone scripts from their respective directories so relative `../config.
   cd process
   python activity_report.py
   ```
-  Combines `appended_point`, `appended_line`, and `appended_poly` for `COUNTS_TO_MAS == 'YES'`, converts geometries to representative points, assigns `ENTITY_TYPE` (`State`, `Federal`, `Timber Companies`), and saves the Activity Report layer.
 - **Footprint Report** ([`process/footprint.py`](process/footprint.py)):
   ```bash
   cd process
