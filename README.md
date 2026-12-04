@@ -4,7 +4,7 @@
 
 The **Wildfire & Landscape Resilience Interagency Tracking System (ITS)** is a data integration and processing workflow developed for the California Wildfire and Forest Resilience Task Force. It consolidates, standardizes, validates, and enriches wildfire and landscape resilience management activity data from federal, state, and timber industry sources using GeoPandas and GDAL.
 
-This repository uses git tagging to handle versioning. To pull historical version (ITS V2.0, ITSV2.2, etc):
+This repository uses git tagging to handle versioning. To pull historical version (ITS V2.0, ITS V2.2, etc):
 
 ```bash
 git clone https://github.com/WLRDataHub/ITS-Data-Processing-GeoPandas.git
