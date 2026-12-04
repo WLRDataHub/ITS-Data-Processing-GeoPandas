@@ -300,8 +300,8 @@ def enrich_Timber_Nonspatial(tn_input_excel_path,
 
     tn_df.geometry = [Point(coords[i]) for i in range(len(tn_df))]
 
-    #tn_df['LATITUDE'] = tn_df['ACTIVITY_DESCRIPTION'].map(lat_mapping)
-    #tn_df['LONGITUDE'] = tn_df['ACTIVITY_DESCRIPTION'].map(lon_mapping)
+    tn_df['LATITUDE'] = tn_df['ACTIVITY_DESCRIPTION'].map(lat_mapping)
+    tn_df['LONGITUDE'] = tn_df['ACTIVITY_DESCRIPTION'].map(lon_mapping)
 
 
 
@@ -344,7 +344,6 @@ def enrich_Timber_Nonspatial(tn_input_excel_path,
     logger.info("   step 6/10 Remove Unnecessary Columns...")
     gdf_dissolved = keep_fields(gdf_dissolved)
     show_columns(logger, gdf_dissolved, "gdf_dissolved")
-    
 
 
     
@@ -358,7 +357,8 @@ def enrich_Timber_Nonspatial(tn_input_excel_path,
     logger.info(f"   step 9/10 Assign Domains...")
     tn_enriched = assign_domains(tn_enriched)
 
-
+    tn_enriched = tn_enriched.to_crs('EPSG:4326')
+    
     # re-assign cluster based geometry after enrich
     # requires ACTIVITY_CAT from enrichment
     cat_len = len(tn_enriched.ACTIVITY_CAT.unique())
@@ -386,7 +386,19 @@ def enrich_Timber_Nonspatial(tn_input_excel_path,
             np.random.uniform(bbox['lat_min']+OFFSET, bbox['lat_max']-OFFSET))
     
     tn_enriched.geometry = tn_enriched.apply(get_pts, axis=1)
+    
+    tn_enriched['LATITUDE'] = tn_enriched.geometry.y
+    tn_enriched['LONGITUDE'] = tn_enriched.geometry.x
 
+    # Project to California Albers (EPSG:3310)
+    tn_enriched = tn_enriched.to_crs('EPSG:3310')
+
+
+    # Manual set PRIMARY_OWNERSHIP_GROUP to PRIVATE_INDUSTRY due to unknown fail inherit on NDP
+    tn_enriched['PRIMARY_OWNERSHIP_GROUP'] = 'PRIVATE_INDUSTRY'
+    # Manual set REGION to NON_SPATIAL due to new task force regions omit non spatial
+    tn_enriched['REGION'] = 'NON_SPATIAL'
+    
     logger.info(f"   step 10/10 Save Result...")
     save_gdf_to_gdb(tn_enriched,
                     output_gdb_path,

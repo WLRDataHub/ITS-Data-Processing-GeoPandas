@@ -44,30 +44,30 @@ warnings.filterwarnings("ignore", message="Measured \\(M\\) geometry types are n
 
 
 CALTRANS_TREE_ACTIVITY_COLUMNS = [
-    'Resp_District', 'Work_Order_Number', 'Begin_County', 'End_County', 'Route',
+    'Work_Order_Number', 'Begin_County', 'End_County', 'Route',
     'Route_Suffix', 'From_PM_Prefix', 'From_PM', 'From_PM_Suffix', 'From_PM_C',
     'To_PM_Prefix', 'To_PM', 'To_PM_Suffix', 'To_PM_C', 'Production_Quantity',
     'UOM', 'Maintenance_Type', 'Comments', 'Activity', 'Activity_Description',
-    'IMMS_Unit_ID', 'Fiscal_Year', 'From_Miles', 'To_Miles', 'Highway_ID',
+    'IMMS_Unit_ID', 'Fiscal_Year', 'From_Miles', 'To_Miles', 'HighwayID',
     'Shape_Length', 'BeginWorkDate', 'EndWorkDate', 'ACTIVITY_STATUS',
     'BROAD_VEGETATION_TYPE', 'RESIDUE_QUANTITY', 'RESIDUE_FATE',
     'ACTIVITY_PERCENT_COMPLETE', 'ActivityID', 'ACTIVITY_NAME',
     'PRIMARY_FUNDING_SOURCE_NAME', 'PRIMARY_FUNDING_ORG_NAME',
-    'SECONDARY_FUNDING_SOURCE_NAME', 'SECONDARY_FUNDING_ORG__NAME',
+    'SECONDARY_FUNDING_SOURCE_NAME', 'Secondary_Funding_Org_Name',
     'TERTIARY_FUNDING_SOURCE_NAME', 'TERTIARY_FUNDING_ORG_NAME',
     'ADMINISTERING_ORG_NAME', 'IMPLEMENTING_ORG_NAME',
     'Route_Num', 'Calendar_Year', 'District', 'Route_C'
 ]
 
 CALTRANS_ROAD_ACTIVITY_COLUMNS = [
-    'Resp_District', 'Work_Order_Number', 'Begin_County', 'End_County', 'Route_Num',
+    'Work_Order_Number', 'Begin_County', 'End_County', 'Route_Num',
     'Route', 'Route_Suffix', 'From_PM_Prefix', 'From_PM', 'From_PM_Suffix', 'From_PM_C',
     'To_PM_Prefix', 'To_PM', 'To_PM_Suffix', 'To_PM_C', 'Production_Quantity', 'UOM',
-    'Maintenance_Type', 'Comments', 'Activity', 'Activity_Description', 'Highway_ID',
-    'IMMS_Unit_ID', 'Fiscal_Year', 'From_Miles', 'To_Miles', 'WorkBeginDate',
-    'WorkEndDate', 'ACTIVITY_NAME', 'PRIMARY_FUNDING_SOURCE_NAME',
+    'Maintenance_Type', 'Comments', 'Activity', 'Activity_Description', 'HighwayID',
+    'IMMS_Unit_ID', 'Fiscal_Year', 'From_Miles', 'To_Miles', 'Begin_Date',
+    'End_Date', 'ACTIVITY_NAME', 'PRIMARY_FUNDING_SOURCE_NAME',
     'PRIMARY_FUNDING_ORG_NAME', 'SECONDARY_FUNDING_SOURCE_NAME',
-    'SECONDARY_FUNDING_ORG__NAME', 'TERTIARY_FUNDING_SOURCE_NAME',
+    'Secondary_Funding_Org_Name', 'TERTIARY_FUNDING_SOURCE_NAME',
     'TERTIARY_FUNDING_ORG_NAME', 'ADMINISTERING_ORG_NAME', 'IMPLEMENTING_ORG_NAME',
     'ACTIVITY_STATUS', 'BROAD_VEGETATION_TYPE', 'RESIDUE_QUANTITY', 'RESIDUE_FATE',
     'ACTIVITY_PERCENT_COMPLETE', 'ActivityID', 'Calendar_Year',
@@ -76,16 +76,16 @@ CALTRANS_ROAD_ACTIVITY_COLUMNS = [
 
 CALTRANS_TREE_TREATMENT_COLUMNS = [
     'District_txt', 'District_num', 'County', 'Route_num', 'Route_txt',
-    'Route_suffix', 'Highway_ID', 'FREQUENCY', 'SUM_Production_Quantity',
-    'Ownership_Group', 'Primary_Objective', 'Secondary_Objective',
+    'Route_suffix', 'HighwayID', 'FREQUENCY', 'SUM_Production_Quantity',
+    'Primary_Objective', 'Secondary_Objective',
     'Tertiary_Objective', 'Estimated_Retreatment_Date', 'Treatment_Status',
     'Calendar_Year', 'Shape_Length', 'geometry'
 ]
 
 CALTRANS_ROAD_TREATMENT_COLUMNS = [
     'District_txt', 'District_num', 'County', 'Route_num', 'Route_txt',
-    'Route_suffix', 'Highway_ID', 'FREQUENCY', 'SUM_Production_Quantity',
-    'Ownership_Group', 'Primary_Objective', 'Secondary_Objective',
+    'Route_suffix', 'HighwayID', 'FREQUENCY', 'SUM_Production_Quantity',
+    'Primary_Objective', 'Secondary_Objective',
     'Tertiary_Objective', 'Estimated_Retreatment_Date', 'Treatment_Status',
     'Calendar_Year', 'Shape_Length', 'geometry'
 ]
@@ -120,7 +120,7 @@ def caltrans(
     merged_data = caltrans_lines.merge(
         caltrans_table, 
         how='inner', 
-        on=['Highway_ID', 'Calendar_Year']
+        on=['HighwayID', 'Calendar_Year']
     )
     logger.info(f"      merged_data has {len(merged_data)} records")
     
@@ -138,7 +138,7 @@ def caltrans(
     
     # Calculate fields
     logger.info("   step 4/10 calculate column values")
-    merged_data['PROJECTID_USER'] = merged_data['Highway_ID']
+    merged_data['PROJECTID_USER'] = merged_data['HighwayID']
     merged_data['AGENCY'] = 'CALSTA'
     merged_data['ORG_ADMIN_p'] = 'CALTRANS'
     merged_data['ORG_ADMIN_t'] = 'CALTRANS'
@@ -152,7 +152,7 @@ def caltrans(
     merged_data['PRIMARY_FUNDING_ORG'] = 'CALTRANS'
     merged_data['PRIMARY_FUND_ORG_NAME'] = 'CALTRANS'
     merged_data['TRMTID_USER'] = merged_data.apply(
-        lambda x: f"{x['Highway_ID']}-{x['From_PM_C']}-{x['To_PM_C']}", axis=1
+        lambda x: f"{x['HighwayID']}-{x['From_PM_C']}-{x['To_PM_C']}", axis=1
     )
     merged_data['TREATMENT_AREA'] = merged_data.apply(
         lambda x: calc_treatment_area(x['UOM'], x['Production_Quantity']), axis=1
@@ -165,8 +165,8 @@ def caltrans(
     merged_data['ACTIVITY_UOM'] = merged_data['UOM'].apply(convert_uom)
     merged_data['ACTIVITY_QUANTITY'] = merged_data['Production_Quantity']
     merged_data['ACTIVITY_STATUS'] = 'COMPLETE'
-    merged_data['ACTIVITY_START'] = merged_data['WorkBeginDate']
-    merged_data['ACTIVITY_END'] = merged_data['WorkEndDate']
+    merged_data['ACTIVITY_START'] = merged_data['Begin_Date']
+    merged_data['ACTIVITY_END'] = merged_data['End_Date']
     merged_data['Source'] = 'CALTRANS'
     merged_data['Crosswalk'] = merged_data['Activity_Description']
     merged_data['TRMT_GEOM'] = 'LINE'
@@ -227,16 +227,12 @@ def enrich_Caltrans(caltrans_input_gdb_path,
     """
 
     # remap col name to ITS col names
-    activity_dict = {'Resp__District': 'Resp_District',
-                    'Route_Txt': 'Route_C',
+    activity_dict = {'Route_Txt': 'Route_C',
                     'Fiscal_Yr': 'Fiscal_Year',
-                    'Work_Begin_Date': 'WorkBeginDate',
-                    'Work_End_Date': 'WorkEndDate',
                     'Activity_Name': 'ACTIVITY_NAME',
                     'Primary_Funding_Source_Name': 'PRIMARY_FUNDING_SOURCE_NAME', 
                     'Primary_Funding_Org_Name': 'PRIMARY_FUNDING_ORG_NAME',
                     'Secondary_Funding_Source_Name': 'SECONDARY_FUNDING_SOURCE_NAME',
-                    'Secondary_Funding_Source_Org': 'SECONDARY_FUNDING_ORG__NAME',
                     'Tertiary_Funding_Source_Name': 'TERTIARY_FUNDING_SOURCE_NAME', 
                     'Tertiary_Funding_Org_Name': 'TERTIARY_FUNDING_ORG_NAME',
                     'Administering_Org_Name': 'ADMINISTERING_ORG_NAME', 
@@ -249,6 +245,7 @@ def enrich_Caltrans(caltrans_input_gdb_path,
                     'District_Num': 'District'}
         
     treatment_dict = {'Route': 'Route_num',
+                      'County_txt': 'County',
                       'RouteS': 'Route_suffix',
                       'District': 'District_num'}
     

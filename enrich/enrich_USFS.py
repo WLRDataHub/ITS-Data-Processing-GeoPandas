@@ -198,7 +198,9 @@ def enrich_USFS(usfs_gdb_path,
     
     logger.info("   step 5/8 Calculating End Date...")
     gdf['ACTIVITY_END'] = gdf['DATE_COMPLETED']
-    gdf.loc[gdf['ACTIVITY_END'].isna(), 'ACTIVITY_END'] = gdf['NEPA_SIGNED_DATE']
+    # remove activity end impede
+    
+    #gdf.loc[gdf['ACTIVITY_END'].isna(), 'ACTIVITY_END'] = gdf['NEPA_SIGNED_DATE']
     
 
     # TODO this need to be input year specific
@@ -256,7 +258,7 @@ def enrich_USFS(usfs_gdb_path,
     gdf_filtered = gdf[(gdf['Year'] >= start_year) & (gdf['Year'] <= end_year)]
 
     logger.info("Enriching Dataset...")
-    enriched_gdf = enrich_polygons(gdf_filtered, a_reference_gdb_path, start_year, end_year, manager=manager)
+    enriched_gdf = enrich_polygons(gdf_filtered, a_reference_gdb_path, start_year, end_year)
 
     logger.info("Assign Domains...")
     enriched_gdf = assign_domains(enriched_gdf)

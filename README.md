@@ -2,17 +2,7 @@
 
 ## Overview
 
-
-The **Wildfire & Landscape Resilience Interagency Tracking System (ITS)** is a data integration and processing workflow developed for the California Wildfire and Forest Resilience Task Force. It consolidates and standardizes treatment data from federal, state, and other agencies, providing a central source for tracking recently completed forest and wildland treatments in support of California’s wildfire and landscape resilience goals.
-
-**Data Processing Modules**
-
-- Data Enrichment Module
-- Data Append Module
-- Activities Report
-- Footprints Report
-
-
+The **Wildfire & Landscape Resilience Interagency Tracking System** is a comprehensive data management solution developed for the California Wildfire and Forest Resilience Task Force. This system consolidates and standardizes wildfire and landscape resilience management activities data from federal, state, and other sources.
 
 ## Features
 
@@ -31,36 +21,15 @@ The **Wildfire & Landscape Resilience Interagency Tracking System (ITS)** is a d
 
 ## Installation
 
-1. Install Docker
-
-2. Setup Anaconda and activate the new environment
-	```bash
-	conda create -n myenv
-   conda activate myenv
-   ```
-
-2.1 Clone the repository:
+1. Clone the repository:
    ```bash
    git clone https://github.com/klinucsd/interagency-tracking-system
    cd interagency-tracking-system
    ```
 
-2.2 Install GDAL with conda forge (prior to other libraries)
-   ```bash
-   conda install -c conda-forge gdal
-   ```
-2.3 Install dependent libraries
+2. Install required Python packages:
    ```bash
    pip install -r requirements.txt
-   conda install -c conda-forge pyarrow
-   ```
-
-2.4 Optionally install Jupyter and Dask-GeopandasPandas
-   ```bash
-   conda install conda-forge::notebook
-   pip install setuptools
-
-   conda install -c conda-forge dask-geopandas
    ```
 
 3. Pull the GDAL Docker image:

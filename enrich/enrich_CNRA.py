@@ -253,18 +253,7 @@ def enrich_standardized_features(standardized_features):
 
     logger.info("      step 15/17 update activity end date")
 
-    # Update activity end dates
-    def update_activity_end(row):
-        if pd.isna(row['ACTIVITY_END']):
-            if row['ACTIVITY_STATUS'] in ['ACTIVE', 'Active', 'COMPLETE', 'Complete']:
-                return datetime.now()
-            elif row['ACTIVITY_STATUS'] in ['PLANNED', 'Planned']:
-                if pd.isna(row['ACTIVITY_START']):
-                    return datetime.now()
-                return row['ACTIVITY_START']
-        return row['ACTIVITY_END']
 
-    standardized_features['ACTIVITY_END'] = standardized_features.apply(update_activity_end, axis=1)
 
     standardized_features = add_common_columns(standardized_features)
     show_columns(logger, standardized_features, "standardized_features")    

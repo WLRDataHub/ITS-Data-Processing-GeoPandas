@@ -19,7 +19,7 @@ def update_agency_field(agency):
         return 'USDA'
     elif agency == 'Other':
         return 'OTHER'
-    elif agency == 'Industrial Timber':
+    elif agency == 'Industrial Timber' or agency == 'Timber Companies':
         return 'TIMBER'
     elif agency in ['', ' ']:
         return None
@@ -583,11 +583,11 @@ def update_activity_status(stat):
 def update_activity_uom(units):
     if units in ['acres', 'ACRES', 'Acres', 'ACRE', 'Ac']:
         return 'AC'
-    elif units in ['each', 'Each', 'Ea']:
+    elif units in ['each', 'Each', 'Ea', 'Each (Number)']:
         return 'EA'
     elif units in ['Hours', 'Hour', 'Hr']:
         return 'HR'
-    elif units in ['miles', 'Mi', 'mi', 'mile', 'Mile']:
+    elif units in ['miles', 'Mi', 'mi', 'mile', 'Mile', 'Feet / Miles']:
         return 'MI'
     elif units == 'Other':
         return 'OTHER'

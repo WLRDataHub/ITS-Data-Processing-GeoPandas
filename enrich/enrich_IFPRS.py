@@ -40,27 +40,9 @@ warnings.filterwarnings("ignore", category=RuntimeWarning)
 # Suppress specific FutureWarning messages
 warnings.simplefilter(action='ignore', category=FutureWarning)
 
-IFPRS_COLUMNS = [
-    'ActualTrea', 'IsPoint', 'CreatedBy', 'Name', 'Unit', 'Region',
-    'Agency', 'Department', 'IsDepartme', 'Latitude', 'Longitude', 'Calculated',
-    'IsWUI', 'Initiation', 'Initiati_1', 'Initiati_2', 'Completion', 'Completi_1',
-    'Completi_2', 'Notes', 'LastModifi', 'CreatedOnD', 'LastModi_1', 'Status',
-    'StatusReas', 'IsArchived', 'Class', 'Category', 'Type', 'SubType', 'Durability',
-    'Priority', 'FundingSou', 'Congressio', 'County', 'State', 'EstimatedP',
-    'EstimatedA', 'EstimatedG', 'EstimatedC', 'EstimatedO', 'EstimatedT', 'LocalAppro',
-    'RegionalAp', 'AgencyAppr', 'Departme_1', 'FundedDate', 'EstimatedS', 'Feasibilit',
-    'IsApproved', 'IsFunded', 'TribeName', 'TotalAcres', 'FundingUni', 'FundingReg',
-    'FundingAge', 'FundingDep', 'FundingTri', 'WBSID', 'CostCenter', 'Functional',
-    'CostCode', 'CancelledD', 'HasGroup', 'GroupCount', 'UnitID', 'VegDepartu',
-    'VegDepar_1', 'IsVegetati', 'IsRTRL', 'FundingSub', 'FundingU_1', 'IsBIL',
-    'BILFunding', 'TreatmentD', 'Contribute', 'Contribu_1', 'Contribu_2', 'Contribu_3',
-    'Contribu_4', 'Contribu_5', 'Contribu_6', 'Contribu_7', 'Contribu_8', 'Contribu_9',
-    'Contrib_10', 'FundingS_1', 'FundingS_2', 'FundingS_3', 'Obligation', 'CarryoverF',
-    'IsCarryove', 'IsCanceled', 'GlobalID', 'EntityID', 'EntityType', 'EntityCate',
-    'SubType', 'FundingU_2', 'OriginalIn', 'Original_1', 'Original_2', 'IsSagebrus',
-    'UnApproval', 'UnApprov_1', 'IsFundingA', 'ID', 'OldFCID', 'OldOBJECTI',
-    'Shape__Are', 'Shape__Len', 'Shape_Length', 'Shape_Area'
-]
+IFPRS_COLUMNS = ["OBJECTID", "ProjectID", "Agency", "ProjectName", "Name", "InitiationDate", "CompletionDate",
+                 "Status", "MeasureAmount", "UnitOfMeasure", "Shape_Area", "FundingSource", "FundingAgency",
+                 "Type", "SubType", "Class"]
 
 def enrich_IFPRS(ifprs_gdb_path,
                  ifprs_layer_name,
@@ -79,13 +61,16 @@ def enrich_IFPRS(ifprs_gdb_path,
     # Validate the input data
     verify_gdf_columns(ifprs, IFPRS_COLUMNS, logger)
 
+    logger.info("   Filtering to Estimated Treatemnt and Actual Treatemnt...")
+    ifprs = ifprs[ifprs['Class'].isin(["Actual Treatment", "Estimated Treatment"])]
+
     # Filter to California and post-10/1/2023 records
     logger.info("   Filtering to California and Completion after 2023-10-01...")
     ifprs = ifprs[ifprs['State'] == 'California']
     logger.debug(f"      ifprs shape after filtering State by California: {ifprs.shape}")
 
-    ifprs['Completion'] = pd.to_datetime(ifprs['Completion'], errors='coerce', utc=True)
-    ifprs = ifprs[ifprs['Completion'] >= pd.Timestamp('2023-10-01', tz='UTC')]
+    ifprs['CompletionDate'] = pd.to_datetime(ifprs['CompletionDate'], errors='coerce', utc=True)
+    ifprs = ifprs[ifprs['CompletionDate'] >= pd.Timestamp('2023-10-01', tz='UTC')]
     ifprs = ifprs.to_crs(3310)
     logger.debug(f"      ifprs shape after filtering by 2023-10-01: {ifprs.shape}")
      
@@ -105,23 +90,19 @@ def enrich_IFPRS(ifprs_gdb_path,
     logger.info(f"      ifprs shape after add_common_columns: {standardized_ifprs.shape}")
     
     logger.info("   step 4/15 Transferring Values...")
-    standardized_ifprs["PROJECTID_USER"] = standardized_ifprs["Name"].astype(str)
+    standardized_ifprs["PROJECTID_USER"] = standardized_ifprs["ProjectID"].astype(str)
     standardized_ifprs["AGENCY"] = "DOI"
-    standardized_ifprs["ORG_ADMIN_p"] = standardized_ifprs["Agency"]
-    standardized_ifprs["ORG_ADMIN_t"] = standardized_ifprs["Agency"]
-    standardized_ifprs["ORG_ADMIN_a"] = standardized_ifprs["Agency"]
+    standardized_ifprs["ORG_ADMIN_p"] = "IFPRS"
+    standardized_ifprs["ORG_ADMIN_t"] = "IFPRS"
+    standardized_ifprs["ORG_ADMIN_a"] = "IFPRS"
     standardized_ifprs["PROJECT_CONTACT"] = None
     standardized_ifprs["PROJECT_EMAIL"] = None
     standardized_ifprs["ADMINISTERING_ORG"] = standardized_ifprs["Agency"]
-    standardized_ifprs["PROJECT_NAME"] = standardized_ifprs["Name"]
-    standardized_ifprs["PRIMARY_FUNDING_SOURCE"] = "FEDERAL"
-    standardized_ifprs["PRIMARY_FUNDING_ORG"] = standardized_ifprs["Agency"]
-    standardized_ifprs["IMPLEMENTING_ORG"] = standardized_ifprs["Agency"]
+    standardized_ifprs["PROJECT_NAME"] = standardized_ifprs["ProjectName"]
     standardized_ifprs["ACTIVITY_NAME"] = standardized_ifprs["Name"]
     standardized_ifprs["BVT_USERD"] = "NO"
+    standardized_ifprs["ACTIVID_USER"] = standardized_ifprs["OBJECTID"].apply(lambda x: "IFPRS" + str(x))
 
-    logger.debug("-"*70)
-    logger.debug(standardized_ifprs[["PROJECTID_USER", "PROJECT_NAME", "ACTIVITY_NAME"]])
 
     logger.info("   step 5/15 Calculating Start and End Date...")
     def safe_date_convert(x):
@@ -133,8 +114,8 @@ def enrich_IFPRS(ifprs_gdb_path,
             logger.error(f"      Problem converting date: {x}, Error: {e}")
             return None
 
-    standardized_ifprs["ACTIVITY_START"] = standardized_ifprs["Initiation"].apply(safe_date_convert)
-    standardized_ifprs["ACTIVITY_END"] = standardized_ifprs["Completion"].apply(safe_date_convert)
+    standardized_ifprs["ACTIVITY_START"] = standardized_ifprs["InitiationDate"].apply(safe_date_convert)
+    standardized_ifprs["ACTIVITY_END"] = standardized_ifprs["CompletionDate"].apply(safe_date_convert)
 
     logger.debug("-"*70)
     logger.debug(standardized_ifprs[["ACTIVITY_START", "ACTIVITY_END"]])
@@ -142,12 +123,21 @@ def enrich_IFPRS(ifprs_gdb_path,
     logger.info("   step 6/15 Calculating Status...")
     def map_status(status):
         status_map = {
-            'started': 'Active',
-            'not started': 'Planned',
-            'completed': 'Complete',
-            'cancelled': 'Cancelled'
+            'Cancelled': 'Cancelled',
+            'Completed': 'Complete',
+            'Not Started': 'Planned',
+            'Started': 'Active',
+            'Draft': 'Outyear',
+            'Ready for Approval': 'Proposed',
+            'Approved': 'Proposed',
+            'Approved (Local)': 'Proposed',
+            'Approved (Regional)': 'Proposed',
+            'Approved (Agency)': 'Proposed',
+            'Approved (Department)': 'Proposed',
+            'UnApproval Requested': 'Proposed'
+
         }
-        return status_map.get(str(status).lower(), 'Unknown')
+        return status_map.get(status, None)
 
     standardized_ifprs["ACTIVITY_STATUS"] = standardized_ifprs["Status"].apply(map_status)
     
@@ -157,34 +147,51 @@ def enrich_IFPRS(ifprs_gdb_path,
             return gis_acres
         return total_acres
 
-    standardized_ifprs["TotalAcres"] = standardized_ifprs["Calculated"]
+    standardized_ifprs["TotalAcres"] = standardized_ifprs["MeasureAmount"]
     standardized_ifprs["ACTIVITY_QUANTITY"] = standardized_ifprs.apply(
-        lambda row: calculate_quantity(row["TotalAcres"], row["Shape_Area"] / 4046.86), axis=1
+        lambda row: calculate_quantity(row["TotalAcres"], row["geometry"].area / 4046.86), axis=1
     )
     standardized_ifprs["ACTIVITY_QUANTITY"] = standardized_ifprs["ACTIVITY_QUANTITY"].astype(float)
-    standardized_ifprs["ACTIVITY_UOM"] = "AC"
+
+    def map_uom(uom):
+        uom_map = {'Acres': 'Acres',
+                   'Feet / Miles': 'Miles',
+                   'Each (Number)': 'Each'}
+        return uom_map.get(uom, None)
+
+    def fill_uom(uom, area_unit):
+        if pd.isna(uom):
+            return area_unit
+        return uom
+    standardized_ifprs["ACTIVITY_UOM"] = standardized_ifprs["UnitOfMeasure"].apply(map_uom)
+    standardized_ifprs["ACTIVITY_UOM"] = standardized_ifprs.apply(
+        lambda row: fill_uom(row['ACTIVITY_UOM'], row['AreaUnit']), axis=1)
 
     logger.debug("-"*70)
     logger.debug(standardized_ifprs[["TotalAcres", "Shape_Area", "ACTIVITY_QUANTITY"]])
 
     logger.info("   step 8/15 Enter Column Values...")
+    standardized_ifprs["PRIMARY_FUNDING_SOURCE"] = "FEDERAL"
+    
+    standardized_ifprs["IMPLEMENTING_ORG"] = standardized_ifprs["Agency"]
     standardized_ifprs["ADMIN_ORG_NAME"] = standardized_ifprs["Agency"]
     standardized_ifprs["IMPLEM_ORG_NAME"] = standardized_ifprs["Agency"]
-    standardized_ifprs["PRIMARY_FUND_SRC_NAME"] = "FEDERAL"
-    standardized_ifprs["PRIMARY_FUND_ORG_NAME"] = standardized_ifprs["Agency"]
+    standardized_ifprs["PRIMARY_FUND_SRC_NAME"] = standardized_ifprs["FundingSource"]
+    standardized_ifprs["PRIMARY_FUNDING_ORG"] = standardized_ifprs["FundingAgency"]
+    standardized_ifprs["PRIMARY_FUND_ORG_NAME"] = standardized_ifprs["FundingAgency"]
     standardized_ifprs["Source"] = "IFPRS"
 
     standardized_ifprs["Year"] = standardized_ifprs["ACTIVITY_END"].apply(
         lambda x: x.year if pd.notnull(x) else None
     )
 
+    standardized_ifprs["Federal_FY"] = standardized_ifprs["CompletionFiscalYear"]
+
     logger.info("   step 9/15 Adding Activity Description to Crosswalk Column...")
-    def crosswalk_activity(type_val, subtype_val, name, notes):
+    def crosswalk_activity(type_val, subtype_val):
         
         type_val = str(type_val).lower() if pd.notnull(type_val) else ""
         subtype_val = str(subtype_val).lower() if pd.notnull(subtype_val) else ""
-        name = str(name).lower() if pd.notnull(name) else ""
-        notes = str(notes).lower() if pd.notnull(notes) else ""
 
         # Excel crosswalk mappings
         if type_val == "wildfire":
@@ -195,18 +202,27 @@ def enrich_IFPRS(ifprs_gdb_path,
             return "PILE_BURN"
         elif type_val == "thinning":
             return "THIN_MECH"
-        elif type_val in ["clearcut, chaining", "fuel compaction crushing"]:
+        elif type_val == "clearcut, chaining":
             return "CHAIN_CRUSH"
         elif type_val == "pile":
             return "PILING"
         elif type_val == "lop and scatter":
             return "LOP_AND_SCAT"
-        elif type_val in ["fuel compaction grinding", "fuel compaction chipping",
-                          "fuel compaction mastication", "grinding, chipping, crushing",
-                          "fuel compaction"]:
+        elif type_val == "fuel compaction":
+            if subtype_val in ["grinding", "mastication"]:
+                return "MASTICATION"
+            elif subtype_val == "crushing":
+                return "CHAIN_CRUSH"
+            elif subtype_val == "chipping":
+                return "CHIPPING"
+            elif subtype_val == "mowing":
+                return "MOWING"
+            else:
+                # subtype '' and None are also MASTICATION
+                return "MASTICATION"
+
+        elif type_val == "grinding, chipping, crushing":
             return "MASTICATION"
-        elif type_val == "fuel compaction mowing":
-            return "MOWING"
         elif type_val == "biomass removal":
             return "BIOMASS_REMOVAL"
         elif type_val == "herbicide":
@@ -220,28 +236,10 @@ def enrich_IFPRS(ifprs_gdb_path,
         elif type_val == "herbivory":
             return "PRESCRB_HERBIVORY"
 
-        # Additional rules based on Name and Notes
-        if "pile" in name or "pile" in notes:
-            return "PILE_BURN"
-        elif "broadcast" in notes:
-            return "BROADCAST_BURN"
-        elif "hand" in notes:
-            return "THIN_MAN"
-        elif "chip" in notes:
-            return "CHIPPING"
-        elif "lop" in notes:
-            return "LOP_AND_SCAT"
-        elif "masticat" in notes:
-            return "MASTICATION"
-        elif "mow" in notes:
-            return "MOWING"
-        elif "biomass" in notes:
-            return "BIOMASS_REMOVAL"
-
         return "NOT_DEFINED"
 
     standardized_ifprs["Crosswalk"] = standardized_ifprs.apply(
-        lambda row: crosswalk_activity(row["Type"], row["SubType"], row["Name"], row["Notes"]), axis=1
+        lambda row: crosswalk_activity(row["Type"], row["SubType"]), axis=1
     )
     logger.debug(standardized_ifprs["Crosswalk"])
 
