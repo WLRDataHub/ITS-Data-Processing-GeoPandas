@@ -8,22 +8,25 @@ import math
 import logging
 import yaml
 
-# currently require arcpy for nop 
-# WIP
-# need to be resolved to limit to geopandas environment in the future
-import arcpy
 sys.path.append('../')
 
-import dask_geopandas
 # some data need to be converted to multi-type again
 from utils.save_gdf_to_gdb import save_gdf_to_gdb
 #from process.footprint_report import update_ln, update_poly, update_pt
 from shapely import Polygon, MultiPolygon
 from shapely import affinity
+from shapely import LineString
+from shapely.ops import unary_union, polygonize
 
 from its_logging.logger_config import logger
 logger = logging.getLogger('process.footprint')
 
+def get_max_treatment(gdf):
+    '''
+    only use on specific agencies where treatment is reported with the same geometry
+    '''
+    max_idx = gdf.groupby(['TRMTID_USER', 'Year_txt'])['ACTIVITY_QUANTITY'].idxmax()
+    return gdf.loc[max_idx]
 
 def buffer_overreport_poly(row):
     """
@@ -192,6 +195,13 @@ def remove_duplicates(gdf):
 
     return unique_gdf
 
+def flatten(container):
+    for i in container:
+        if isinstance(i, (list,tuple)):
+            for j in flatten(i):
+                yield j
+        else:
+            yield i
 
 def get_footprint(input_append_path, 
                   enriched_point_layer_name,
@@ -222,9 +232,9 @@ def get_footprint(input_append_path,
 
     # process footprint by year
     # iterate through data from input start year to input end year
+    footprint_gdfs = []
     for y in list(map(str, range(start_year, end_year+1))):
         poly_cur_y = buffered_poly[buffered_poly['Year_txt'] == y]
-        # put ln 
         ln_cur_y = buffered_ln[buffered_ln['Year_txt'] == y]
         pt_cur_y = buffered_pt[buffered_pt['Year_txt'] == y]
         
@@ -239,8 +249,8 @@ def get_footprint(input_append_path,
         poly_pt_union_geom = poly_pt.dissolve().geometry[0]
         # interesect line data with union(polygon, point) to find lines that have overlap with other data
         intersect_mask = ln_cur_y.intersects(poly_pt_union_geom)
-
-
+    
+    
         # find non-intersecting lines
         ln_noi = ln_cur_y[~intersect_mask]
         # dissolve by treatmentid and find max acre as footprint
@@ -248,7 +258,7 @@ def get_footprint(input_append_path,
         # re-attach original cols
         enrich_dissolved_columns(enrich_cols, ln_noi, dissolved_ln_noi)
         # this will be directly used along with TIMBER in final footprint
-
+    
         # find interesecting lines
         ln_intersect = ln_cur_y[intersect_mask]
         # dissolve by treatmentid and find max acre as footprint
@@ -269,7 +279,7 @@ def get_footprint(input_append_path,
         
         # append the max instance of enrich col value to associated treatment id
         enrich_dissolved_columns(enrich_cols, poly_pt, dissolved_cur_y)
-
+    
         dissolved_cur_y = dissolved_cur_y.reset_index()
         
         # make valid would split a invalid polygon to multiple valid polygons and convert to MultiPolygon type
@@ -282,59 +292,44 @@ def get_footprint(input_append_path,
         dissolved_point = dissolved_cur_y.copy()
         dissolved_point.geometry = dissolved_point.representative_point()
         
-        save_gdf_to_gdb(dissolved_cur_y, temp_path, 'original'+y)
-        save_gdf_to_gdb(dissolved_cur_y[['geometry']].explode(), temp_path, 'spaghetti'+y)
-        save_gdf_to_gdb(dissolved_point, temp_path, 'meatball'+y)
-        save_gdf_to_gdb(pd.concat([timber_cur_y, dissolved_ln_int.reset_index(), dissolved_ln_noi.reset_index()], ignore_index=True), temp_path, 'timber'+y)
-
-    # arcpy process the nop
-    get_nop_arcpy(temp_path, start_year, end_year)
-    # back to geopandas to process final output
-    get_footprint_p2(output_report_path, temp_path, start_year, end_year)
-
-    # delete temp file
-    
-
-
-
-
-
-
-def get_nop_arcpy(temp_path, start_year, end_year):
-    for y in list(map(str, range(start_year, end_year+1))):
-        # create clean output file
-        Spaghetti_FeatureToPolygon = os.path.join(temp_path, "Spaghetti_FeatureToPolygon"+y)
-
-        # use arcpy feature to polygon tool to create non overlapping polygons
-        arcpy.management.FeatureToPolygon(
-            in_features=[os.path.join(temp_path, "spaghetti"+y)], 
-            out_feature_class=Spaghetti_FeatureToPolygon
-        )
-        # check results
-        result = arcpy.management.GetCount(Spaghetti_FeatureToPolygon)
-        print("{} has {} records".format(Spaghetti_FeatureToPolygon, result[0]))
-
-
-def get_footprint_p2(report_path, temp_path, start_year, end_year):
-    for y in list(map(str, range(start_year, end_year+1))):
-        # read in temp files
-        spaghetti = gpd.read_file(temp_path, driver='OpenFileGDB', layer='Spaghetti_FeatureToPolygon' + y)
-        dissolved_point = gpd.read_file(temp_path, driver='OpenFileGDB', layer='meatball' + y)
-        dissolved_cur_y = gpd.read_file(temp_path, driver='OpenFileGDB', layer='original' + y)
-        timber_cur_y = gpd.read_file(temp_path, driver='OpenFileGDB', layer='timber' + y)
         
-        print('all file read')
+        
+        
+        ################################  NOP by Global Decomposition  ################################
+        
+        # explode multi-polygon
+        spaghetti = dissolved_cur_y[['geometry']].explode()
+        listpoly_flat = list(flatten([pol if isinstance(pol, Polygon) else list(pol.geoms) for pol in spaghetti.geometry]))
+        # convert polygon to linestring rings
+        rings = [LineString(list(pol.exterior.coords)) for pol in listpoly_flat]
+        # union to get all polygons
+        union = unary_union(rings)
+        # re-polygonize rings to get non overlaping polygons
+        polygons = [geom for geom in polygonize(union)]
+        
+        # create gdf of nop polygons and set crs to original crs EPSG:3310
+        nop_gdf = gpd.GeoDataFrame(geometry=polygons)
+        nop_gdf.crs = spaghetti.crs
+        
+        ###############################################################################################
         
         # keep all NOP by left join
-        footprint_temp = spaghetti.sjoin(dissolved_point, how='left', predicate='intersects').reset_index()
+        footprint_temp = nop_gdf.sjoin(dissolved_point, how='left', predicate='intersects').reset_index()
         # keep max value of each NOP
         footprint_temp = footprint_temp.dropna().sort_values('ACTIVITY_QUANTITY').drop_duplicates('TRMTID_USER', keep='last')
         # find original geometry with treatment id
         footprint_gdf = dissolved_cur_y.set_index('TRMTID_USER').loc[footprint_temp.TRMTID_USER].reset_index()
-        # concat with timber
+        # concat with timber and non intersecting lines
+        timber_cur_y = pd.concat([timber_cur_y, dissolved_ln_int.reset_index(), dissolved_ln_noi.reset_index()])
         footprint_enriched = pd.concat([footprint_gdf, timber_cur_y[footprint_gdf.columns]])
+        # add Year_txt column
+        footprint_enriched['Year_txt'] = y
+        
         # save to file
-        save_gdf_to_gdb(footprint_enriched, report_path, 'Footprint_Report_'+ y)
+        footprint_gdfs.append(footprint_enriched)
+        
+    save_gdf_to_gdb(pd.concat(footprint_gdfs), output_report_path, 'Footprint_Polygons')
+
 
 
 
